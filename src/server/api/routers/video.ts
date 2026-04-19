@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, desc, eq, ilike, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, ilike, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import {
@@ -156,6 +156,7 @@ export const videoRouter = createTRPCRouter({
     }),
 
   // ─── Get single video ────────────────────────────────────────────────────────
+  // ─── Get single video ────────────────────────────────────────────────────────
   byId: publicProcedure
     .input(z.object({ id: z.string().uuid() }))
     .query(async ({ ctx, input }) => {
@@ -174,8 +175,8 @@ export const videoRouter = createTRPCRouter({
 
       if (!video) throw new TRPCError({ code: "NOT_FOUND" });
 
-      // Increment view count (fire & forget)
-      void ctx.db
+      // 👇 FIX: Added 'await' here so the server actually finishes the update
+      await ctx.db
         .update(videos)
         .set({ viewCount: sql`${videos.viewCount} + 1` })
         .where(eq(videos.id, input.id));
@@ -249,7 +250,7 @@ export const videoRouter = createTRPCRouter({
         where: and(
           eq(videos.status, "published"),
           eq(videos.type, input.type),
-          sql`${videos.publishedAt} > ${sevenDaysAgo}`,
+          gt(videos.publishedAt, sevenDaysAgo),
         ),
         orderBy: [desc(videos.viewCount), desc(videos.publishedAt)],
         limit: input.limit,
